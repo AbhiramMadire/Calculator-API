@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Calculator</title>
+  <style>
+    /* ── Tokens ─────────────────────────────────────────────────── */
+    :root {
+      --bg:        #0f0f11;
+      --surface:   #1a1a1f;
+      --border:    #2a2a32;
+      --accent:    #7c6af7;
+      --accent-hi: #a99df9;
+      --danger:    #f76a6a;
+      --text:      #e8e6f0;
+      --muted:     #7a7888;
+      --op-bg:     #252530;
+      --radius:    12px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: "SF Mono", "Fira Code", "Cascadia Code", monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem 4rem;
+    }
+
+    /* ── Header ─────────────────────────────────────────────────── */
+    header {
+      text-align: center;
+      margin-bottom: 2.5rem;
+    }
+    header h1 {
+      font-size: 1.6rem;
+      letter-spacing: -0.02em;
+      color: var(--accent-hi);
+    }
+    header p {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-top: 0.3rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    /* ── Layout ─────────────────────────────────────────────────── */
+    .layout {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 1.5rem;
+      width: 100%;
+      max-width: 900px;
+    }
+    @media (max-width: 700px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+
+    /* ── Panel shell ─────────────────────────────────────────────── */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+    }
+    .panel-title {
+      font-size: 0.7rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 1.2rem;
+    }
+
+    /* ── Display ─────────────────────────────────────────────────── */
+    #display {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem 1.2rem;
+      font-size: 2.2rem;
+      text-align: right;
+      color: var(--text);
+      min-height: 4rem;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-end;
+      word-break: break-all;
+      margin-bottom: 1rem;
+      transition: color 0.15s;
+    }
+    #display.error { color: var(--danger); font-size: 1rem; }
+
+    /* ── Numpad ──────────────────────────────────────────────────── */
+    .numpad {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.5rem;
+    }
+    button {
+      all: unset;
+      cursor: pointer;
+      text-align: center;
+      border-radius: 8px;
+      padding: 0.85rem 0;
+      font-family: inherit;
+      font-size: 1rem;
+      font-weight: 500;
+      transition: background 0.1s, transform 0.05s;
+      user-select: none;
+    }
+    button:active { transform: scale(0.94); }
+
+    .btn-num {
+      background: var(--op-bg);
+      color: var(--text);
+    }
+    .btn-num:hover { background: #30303d; }
+
+    .btn-op {
+      background: #312e5c;
+      color: var(--accent-hi);
+    }
+    .btn-op:hover { background: #3d3970; }
+    .btn-op.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-eq {
+      background: var(--accent);
+      color: #fff;
+      grid-column: span 2;
+    }
+    .btn-eq:hover { background: var(--accent-hi); color: var(--bg); }
+
+    .btn-clear {
+      background: #3d1f1f;
+      color: var(--danger);
+    }
+    .btn-clear:hover { background: #5a2222; }
+
+    .btn-wide { grid-column: span 2; }
+
+    /* ── History panel ──────────────────────────────────────────── */
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1rem;
+    }
+    #clear-history-btn {
+      font-size: 0.7rem;
+      padding: 0.3rem 0.75rem;
+      background: #3d1f1f;
+      color: var(--danger);
+      border-radius: 6px;
+    }
+    #clear-history-btn:hover { background: #5a2222; }
+
+    #history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      max-height: 520px;
+      overflow-y: auto;
+      padding-right: 0.25rem;
+    }
+    #history-list::-webkit-scrollbar { width: 4px; }
+    #history-list::-webkit-scrollbar-track { background: transparent; }
+    #history-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    .history-item {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.65rem 0.9rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.85rem;
+      animation: fadeIn 0.2s ease;
+    }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; } }
+
+    .history-item .expr { color: var(--muted); font-size: 0.78rem; }
+    .history-item .res  { color: var(--accent-hi); font-weight: 600; }
+    .history-item .res.err { color: var(--danger); }
+    .history-item .ts   { color: var(--border); font-size: 0.65rem; min-width: 70px; text-align: right; }
+
+    .empty-state {
+      color: var(--muted);
+      font-size: 0.8rem;
+      text-align: center;
+      padding: 2rem 0;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>calc_api</h1>
+  <p>every calculation is saved · persists across restarts</p>
+</header>
+
+<div class="layout">
+
+  <!-- ── Calculator ─────────────────────────────────── -->
+  <div class="panel">
+    <p class="panel-title">Calculator</p>
+
+    <div id="display">0</div>
+
+    <div class="numpad">
+      <!-- Row 1 -->
+      <button class="btn-clear btn-wide" onclick="clearAll()">AC</button>
+      <button class="btn-clear" onclick="backspace()">⌫</button>
+      <button class="btn-op" id="op-divide" onclick="setOp('divide')">÷</button>
+
+      <!-- Row 2 -->
+      <button class="btn-num" onclick="digit('7')">7</button>
+      <button class="btn-num" onclick="digit('8')">8</button>
+      <button class="btn-num" onclick="digit('9')">9</button>
+      <button class="btn-op" id="op-multiply" onclick="setOp('multiply')">×</button>
+
+      <!-- Row 3 -->
+      <button class="btn-num" onclick="digit('4')">4</button>
+      <button class="btn-num" onclick="digit('5')">5</button>
+      <button class="btn-num" onclick="digit('6')">6</button>
+      <button class="btn-op" id="op-subtract" onclick="setOp('subtract')">−</button>
+
+      <!-- Row 4 -->
+      <button class="btn-num" onclick="digit('1')">1</button>
+      <button class="btn-num" onclick="digit('2')">2</button>
+      <button class="btn-num" onclick="digit('3')">3</button>
+      <button class="btn-op" id="op-add" onclick="setOp('add')">+</button>
+
+      <!-- Row 5 -->
+      <button class="btn-num btn-wide" onclick="digit('0')">0</button>
+      <button class="btn-num" onclick="decimal()">.</button>
+      <button class="btn-eq" onclick="calculate()">=</button>
+    </div>
+  </div>
+
+  <!-- ── History ────────────────────────────────────── -->
+  <div class="panel">
+    <div class="history-header">
+      <p class="panel-title" style="margin:0">History</p>
+      <button id="clear-history-btn" onclick="clearHistory()">Clear all</button>
+    </div>
+    <div id="history-list">
+      <p class="empty-state">No calculations yet.</p>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // ── State ─────────────────────────────────────────────────────────────────
+  let firstOperand  = null;   // number we've already entered
+  let currentInput  = "0";   // digits being typed right now
+  let selectedOp    = null;   // "add" | "subtract" | "multiply" | "divide"
+  let justCalculated = false; // did we just hit '='?
+
+  const display = document.getElementById("display");
+
+  // ── Display helpers ───────────────────────────────────────────────────────
+  function showDisplay(val, isError = false) {
+    display.textContent = val;
+    display.classList.toggle("error", isError);
+  }
+
+  function highlightOp(op) {
+    ["add","subtract","multiply","divide"].forEach(o => {
+      document.getElementById(`op-${o}`).classList.remove("active");
+    });
+    if (op) document.getElementById(`op-${op}`).classList.add("active");
+  }
+
+  // ── Input handlers ────────────────────────────────────────────────────────
+  function digit(d) {
+    if (justCalculated) { currentInput = "0"; justCalculated = false; }
+    if (currentInput === "0" && d !== ".") currentInput = d;
+    else currentInput += d;
+    showDisplay(currentInput);
+  }
+
+  function decimal() {
+    if (justCalculated) { currentInput = "0"; justCalculated = false; }
+    if (!currentInput.includes(".")) currentInput += ".";
+    showDisplay(currentInput);
+  }
+
+  function backspace() {
+    if (justCalculated) return;
+    currentInput = currentInput.length > 1 ? currentInput.slice(0, -1) : "0";
+    showDisplay(currentInput);
+  }
+
+  function clearAll() {
+    firstOperand   = null;
+    currentInput   = "0";
+    selectedOp     = null;
+    justCalculated = false;
+    highlightOp(null);
+    showDisplay("0");
+  }
+
+  function setOp(op) {
+    // If there's already a pending op, chain it
+    if (firstOperand !== null && !justCalculated) {
+      // silently compute without saving, just update display
+      firstOperand = parseFloat(currentInput);
+    } else {
+      firstOperand = parseFloat(currentInput);
+    }
+    selectedOp   = op;
+    currentInput = "0";
+    justCalculated = false;
+    highlightOp(op);
+  }
+
+  // ── API call ──────────────────────────────────────────────────────────────
+  async function calculate() {
+    if (firstOperand === null || selectedOp === null) return;
+
+    const a = firstOperand;
+    const b = parseFloat(currentInput);
+
+    try {
+      const res = await fetch("/calculate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ operation: selectedOp, a, b }),
+      });
+      const data = await res.json();
+
+      if (data.error) {
+        showDisplay(data.error, true);
+      } else {
+        // Trim trailing zeros for nicer display
+        const pretty = parseFloat(data.result.toFixed(10));
+        showDisplay(pretty);
+        currentInput = String(pretty);
+      }
+    } catch (err) {
+      showDisplay("Server error", true);
+    }
+
+    firstOperand   = null;
+    selectedOp     = null;
+    justCalculated = true;
+    highlightOp(null);
+
+    // Refresh history panel
+    loadHistory();
+  }
+
+  // ── History ───────────────────────────────────────────────────────────────
+  const opSymbol = { addition: "+", subtraction: "−", multiplication: "×", division: "÷" };
+
+  async function loadHistory() {
+    try {
+      const res  = await fetch("/history");
+      const data = await res.json();
+      renderHistory(data.calculations);
+    } catch {
+      // silently ignore — server might not be ready yet
+    }
+  }
+
+  function renderHistory(items) {
+    const list = document.getElementById("history-list");
+    if (!items || items.length === 0) {
+      list.innerHTML = '<p class="empty-state">No calculations yet.</p>';
+      return;
+    }
+    list.innerHTML = items.map(item => {
+      const sym  = opSymbol[item.operation] || "?";
+      const time = item.created_at.slice(11, 19);   // "HH:MM:SS"
+      if (item.error) {
+        return `
+          <div class="history-item">
+            <span class="expr">${item.a} ${sym} ${item.b}</span>
+            <span class="res err">${item.error}</span>
+            <span class="ts">${time}</span>
+          </div>`;
+      }
+      const pretty = parseFloat(item.result.toFixed(10));
+      return `
+        <div class="history-item">
+          <span class="expr">${item.a} ${sym} ${item.b}</span>
+          <span class="res">= ${pretty}</span>
+          <span class="ts">${time}</span>
+        </div>`;
+    }).join("");
+  }
+
+  async function clearHistory() {
+    await fetch("/history", { method: "DELETE" });
+    loadHistory();
+  }
+
+  // ── Keyboard support ──────────────────────────────────────────────────────
+  document.addEventListener("keydown", e => {
+    if (e.key >= "0" && e.key <= "9") digit(e.key);
+    else if (e.key === ".")  decimal();
+    else if (e.key === "Backspace") backspace();
+    else if (e.key === "Escape")    clearAll();
+    else if (e.key === "Enter" || e.key === "=") calculate();
+    else if (e.key === "+") setOp("add");
+    else if (e.key === "-") setOp("subtract");
+    else if (e.key === "*") setOp("multiply");
+    else if (e.key === "/") { e.preventDefault(); setOp("divide"); }
+  });
+
+  // Initial load
+  loadHistory();
+</script>
+</body>
+</html>
